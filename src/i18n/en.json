@@ -13,8 +13,7 @@
   "Night Reading Mode (D)": "Night Reading Mode (D)",
   "More Options": "More Options",
   "Open Document (Ctrl+O)": "Open Document (Ctrl+O)",
-  "Save (Ctrl+S)": "Save (Ctrl+S)",
-  "Save As... (Ctrl+Shift+S)": "Save As... (Ctrl+Shift+S)",
+  "Save a Copy… (Ctrl+S)": "Save a Copy… (Ctrl+S)",
   "Clear Page Annotations": "Clear Page Annotations",
   "Clear All Annotations": "Clear All Annotations",
   "Keyboard Shortcuts (?)": "Keyboard Shortcuts (?)",
@@ -52,7 +51,11 @@
   "Next / Prev match": "Next / Prev match",
   "Open document": "Open document",
   "Save copy": "Save copy",
-  "Save As...": "Save As...",
   "Close / Quit": "Close / Quit",
-  "Go to page": "Go to page"
+  "Go to page": "Go to page",
+  "File not found: \"%1\"": "File not found: \"%1\"",
+  "Could not open \"%1\"": "Could not open \"%1\"",
+  "Could not save highlights: %1": "Could not save highlights: %1",
+  "Saved a copy to \"%1\"": "Saved a copy to \"%1\"",
+  "Could not save a copy: %1": "Could not save a copy: %1"
 }

@@ -2,6 +2,7 @@
 Type=Application
 Name=Omadoc
 Comment=Fast and minimal document reader
+Comment[da]=Hurtig og minimal dokumentlæser
 Exec=omadoc %f
 Icon=omadoc
 Terminal=false

@@ -2,9 +2,6 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-mkdir -p "$ROOT/build/tests"
-cd "$ROOT/build/tests"
+cd "$ROOT"
 
-qmake6 "$ROOT/tests/omadoc_tests.pro"
-make -j"$(nproc)"
-QT_QPA_PLATFORM=offscreen ./omadoc_tests
+cargo test

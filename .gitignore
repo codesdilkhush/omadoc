@@ -1,3 +1,4 @@
+target/
 build/
 pkgbuild/pkg/
 pkgbuild/src/

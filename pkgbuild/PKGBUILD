@@ -1,11 +1,11 @@
 pkgname=omadoc
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Fast, lightweight document viewer for Omarchy'
 arch=('x86_64' 'aarch64')
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal' 'poppler' 'libarchive')
-makedepends=('gcc' 'make')
+depends=('poppler-glib' 'libarchive' 'cairo' 'pango' 'xdg-desktop-portal' 'vulkan-icd-loader' 'libxkbcommon')
+makedepends=('rust' 'cargo' 'pkgconf')
 source=()
 sha256sums=()
 

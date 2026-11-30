@@ -13,8 +13,7 @@
   "Night Reading Mode (D)": "Nattilstand (D)",
   "More Options": "Flere muligheder",
   "Open Document (Ctrl+O)": "Åbn dokument (Ctrl+O)",
-  "Save (Ctrl+S)": "Gem (Ctrl+S)",
-  "Save As... (Ctrl+Shift+S)": "Gem som... (Ctrl+Shift+S)",
+  "Save a Copy… (Ctrl+S)": "Gem en kopi… (Ctrl+S)",
   "Clear Page Annotations": "Ryd sideannotationer",
   "Clear All Annotations": "Ryd alle annotationer",
   "Keyboard Shortcuts (?)": "Tastaturgenveje (?)",
@@ -52,7 +51,11 @@
   "Next / Prev match": "Næste / Forrige resultat",
   "Open document": "Åbn dokument",
   "Save copy": "Gem kopi",
-  "Save As...": "Gem som...",
   "Close / Quit": "Luk / Afslut",
-  "Go to page": "Gå til side"
+  "Go to page": "Gå til side",
+  "File not found: \"%1\"": "Filen blev ikke fundet: \"%1\"",
+  "Could not open \"%1\"": "Kunne ikke åbne \"%1\"",
+  "Could not save highlights: %1": "Kunne ikke gemme fremhævninger: %1",
+  "Saved a copy to \"%1\"": "Gemte en kopi som \"%1\"",
+  "Could not save a copy: %1": "Kunne ikke gemme en kopi: %1"
 }

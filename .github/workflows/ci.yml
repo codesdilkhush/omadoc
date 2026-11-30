@@ -1,0 +1,145 @@
+# Builds and tests every pull request and every push to main. Each push to main
+# also publishes a release:
+#   - a stable release `v<version>` the first time a version from Cargo.toml
+#     reaches main (bump it with `bin/release <version>`), and
+#   - a rolling `nightly` prerelease of the latest main otherwise.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same PR or branch makes the older run pointless.
+# Releases from main are never cancelled midway, only queued.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_HOME: /opt/cargo
+  CARGO_TERM_COLOR: always
+  # Everything omadoc links against, plus a font so the EPUB and PDF tests can
+  # lay out text, and git so checkout keeps a real repository.
+  ARCH_PACKAGES: >-
+    base-devel git github-cli rust pkgconf clang cmake
+    poppler-glib libarchive cairo pango
+    fontconfig freetype2 ttf-dejavu
+    wayland libxkbcommon libxkbcommon-x11 libxcb vulkan-icd-loader alsa-lib openssl zstd
+
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: |
+          # pacman's download sandbox needs kernel features containers lack.
+          sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed $ARCH_PACKAGES
+
+      - uses: actions/checkout@v4
+
+      - name: Versions agree
+        run: |
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          pkg_version=$(sed -n 's/^pkgver=//p' pkgbuild/PKGBUILD)
+          echo "Cargo.toml $cargo_version, PKGBUILD $pkg_version"
+          if [ "$cargo_version" != "$pkg_version" ]; then
+            echo "::error file=pkgbuild/PKGBUILD::pkgver ($pkg_version) must match Cargo.toml ($cargo_version). Use bin/release to change versions."
+            exit 1
+          fi
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+  release:
+    name: Release
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install dependencies
+        run: |
+          # pacman's download sandbox needs kernel features containers lack.
+          sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed $ARCH_PACKAGES
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Decide what to release
+        id: plan
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          short=$(git rev-parse --short HEAD)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            # This version was already released; publish main as a nightly
+            # whose package version sorts after it.
+            echo "kind=nightly" >> "$GITHUB_OUTPUT"
+            echo "tag=nightly" >> "$GITHUB_OUTPUT"
+            echo "pkgver=$version.r$GITHUB_RUN_NUMBER.g$short" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=stable" >> "$GITHUB_OUTPUT"
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            echo "pkgver=$version" >> "$GITHUB_OUTPUT"
+          fi
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+
+      - name: Build the Arch package
+        run: |
+          sed -i "s/^pkgver=.*/pkgver=${{ steps.plan.outputs.pkgver }}/" pkgbuild/PKGBUILD
+          # makepkg refuses to run as root.
+          useradd --create-home builder
+          mkdir -p "$CARGO_HOME"
+          chown -R builder "$GITHUB_WORKSPACE" "$CARGO_HOME"
+          cd pkgbuild
+          sudo -u builder env CARGO_HOME="$CARGO_HOME" CARGO_TERM_COLOR=always makepkg --force --nodeps --noconfirm
+
+      - name: Collect release files
+        run: |
+          pkgver='${{ steps.plan.outputs.pkgver }}'
+          mkdir -p dist "omadoc-$pkgver"
+          cp pkgbuild/omadoc-"$pkgver"-*-x86_64.pkg.tar.zst dist/
+          install -Dm755 build/omadoc "omadoc-$pkgver/omadoc"
+          install -Dm644 pkgbuild/omadoc.desktop pkgbuild/omadoc.svg LICENSE README.md -t "omadoc-$pkgver/"
+          tar -czf "dist/omadoc-$pkgver-x86_64-linux.tar.gz" "omadoc-$pkgver"
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+
+      - name: Publish stable release
+        if: steps.plan.outputs.kind == 'stable'
+        run: |
+          gh release create '${{ steps.plan.outputs.tag }}' dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Omadoc ${{ steps.plan.outputs.pkgver }}" \
+            --generate-notes
+
+      - name: Publish nightly prerelease
+        if: steps.plan.outputs.kind == 'nightly'
+        run: |
+          gh release delete nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create nightly dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Nightly (main @ ${{ steps.plan.outputs.short }})" \
+            --notes "Built from $GITHUB_SHA on every push to main. Not a stable release; install it with \`sudo pacman -U omadoc-*.pkg.tar.zst\`."

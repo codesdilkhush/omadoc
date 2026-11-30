@@ -2,10 +2,9 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$ROOT"
+
+cargo build --release
 mkdir -p "$ROOT/build"
-cd "$ROOT/build"
-
-qmake6 "$ROOT/omadoc.pro"
-make -j"$(nproc)"
-
+cp -f "$ROOT/target/release/omadoc" "$ROOT/build/omadoc"
 echo "Built $ROOT/build/omadoc"

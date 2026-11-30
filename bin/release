@@ -1,0 +1,41 @@
+#!/bin/sh
+# Bumps omadoc to a new version and commits it. Pushing that commit to main
+# makes CI publish the GitHub release v<version>.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$ROOT"
+
+version="${1:-}"
+case "$version" in
+  [0-9]*.[0-9]*.[0-9]*) ;;
+  *)
+    echo "Usage: bin/release <major.minor.patch>" >&2
+    exit 1
+    ;;
+esac
+
+current="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+if [ "$version" = "$current" ]; then
+  echo "omadoc is already at $version. Push to main to release it, or pick a newer version." >&2
+  exit 1
+fi
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+  echo "v$version is already released; pick a newer version." >&2
+  exit 1
+fi
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "Commit or stash your changes first, so the release commit holds only the version bump." >&2
+  exit 1
+fi
+
+# The package's own version is the first `version =` in Cargo.toml and the
+# line after `name = "omadoc"` in Cargo.lock; CI builds with --locked, so the
+# two must move together.
+sed -i "0,/^version = \".*\"/s//version = \"$version\"/" Cargo.toml
+sed -i "/^name = \"omadoc\"$/{n;s/^version = \".*\"/version = \"$version\"/}" Cargo.lock
+sed -i -e "s/^pkgver=.*/pkgver=$version/" -e "s/^pkgrel=.*/pkgrel=1/" pkgbuild/PKGBUILD
+
+git commit -q -m "Release $version" Cargo.toml Cargo.lock pkgbuild/PKGBUILD
+echo "Committed the $version bump. Push it to main to publish v$version:"
+echo "  git push origin main"

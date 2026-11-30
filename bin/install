@@ -1,7 +1,8 @@
 #!/bin/sh
+# Builds omadoc as an Arch package and installs it, so it appears in the app
+# launcher. The PKGBUILD's build step runs bin/build itself.
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-"$ROOT/bin/build"
 cd "$ROOT/pkgbuild"
 exec makepkg -fsi "$@"

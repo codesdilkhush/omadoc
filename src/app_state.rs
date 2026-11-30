@@ -1,5 +1,6 @@
 use crate::backend::NormRect;
 use crate::omarchy;
+use crate::palette::Palette;
 use crate::storage;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -13,6 +14,7 @@ pub struct ThemeState {
     pub accent: u32,
     pub accent_is_light: bool,
     pub radius: f32,
+    pub palette: Palette,
 }
 
 impl Default for ThemeState {
@@ -38,14 +40,18 @@ impl ThemeState {
             accent,
             accent_is_light: lum > 0.179,
             radius,
+            palette: Palette::default(),
         }
     }
 
     pub fn load_live() -> Self {
-        let accent = read_accent_from_toml(&omarchy::theme_dir().join("colors.toml"))
-            .unwrap_or(omarchy::FALLBACK_ACCENT);
+        let colors = omarchy::read_colors(&omarchy::theme_dir().join("colors.toml"));
+        let accent = colors.get("accent").copied().unwrap_or(omarchy::FALLBACK_ACCENT);
         let radius = query_hyprland_rounding().unwrap_or(0.0);
-        Self::from_accent_and_radius(accent, radius)
+        Self {
+            palette: Palette::from_theme(&colors),
+            ..Self::from_accent_and_radius(accent, radius)
+        }
     }
 
     /// The corner radius for small elements (fields, chips, list rows), which
@@ -62,10 +68,6 @@ impl ThemeState {
             0xFFFFFF
         }
     }
-}
-
-pub fn read_accent_from_toml(path: &Path) -> Option<u32> {
-    omarchy::read_colors(path).get("accent").copied()
 }
 
 fn query_hyprland_rounding() -> Option<f32> {
@@ -252,6 +254,67 @@ pub fn save_recent_files(recents: &[PathBuf]) {
     }
 }
 
+/// Where a document was left, so reopening it continues from there.
+#[derive(Serialize, Deserialize)]
+struct ReadingPosition {
+    path: PathBuf,
+    page: usize,
+    /// The document's page count when it was read, for showing progress.
+    /// Positions saved before this was recorded have 0.
+    #[serde(default)]
+    pages: usize,
+}
+
+/// How many documents' positions are remembered, most recently read first.
+const REMEMBERED_POSITIONS: usize = 200;
+
+fn read_positions() -> Vec<ReadingPosition> {
+    std::fs::read(storage::reading_positions_path())
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn position_key(doc_path: &Path) -> PathBuf {
+    std::fs::canonicalize(doc_path).unwrap_or_else(|_| doc_path.to_path_buf())
+}
+
+/// The page (counted from 0) `doc_path` was last left open at.
+pub fn load_reading_page(doc_path: &Path) -> Option<usize> {
+    let key = position_key(doc_path);
+    read_positions()
+        .into_iter()
+        .find(|p| p.path == key)
+        .map(|p| p.page)
+}
+
+/// For each of `docs`, the page it was left at and its page count, if known.
+pub fn reading_progress(docs: &[PathBuf]) -> Vec<Option<(usize, usize)>> {
+    let positions = read_positions();
+    docs.iter()
+        .map(|doc| {
+            let key = position_key(doc);
+            positions
+                .iter()
+                .find(|p| p.path == key)
+                .map(|p| (p.page, p.pages))
+        })
+        .collect()
+}
+
+/// Remembers the page `doc_path` is open at, out of `pages`. Losing this is
+/// harmless, so a failed write is not reported.
+pub fn save_reading_page(doc_path: &Path, page: usize, pages: usize) {
+    let key = position_key(doc_path);
+    let mut positions = read_positions();
+    positions.retain(|p| p.path != key);
+    positions.insert(0, ReadingPosition { path: key, page, pages });
+    positions.truncate(REMEMBERED_POSITIONS);
+    if let Ok(json) = serde_json::to_vec(&positions) {
+        let _ = storage::write_atomic(&storage::reading_positions_path(), &json);
+    }
+}
+
 pub fn parse_hex_color(hex: &str) -> u32 {
     let s = hex.trim().trim_start_matches('#');
     if s.len() == 6 {
@@ -269,7 +332,7 @@ mod tests {
     /// Every literal key passed to `.tr("…")` or `.tr_args("…", …)` in `source`.
     fn translated_keys(source: &str) -> BTreeSet<String> {
         let mut keys = BTreeSet::new();
-        for marker in [".tr(", ".tr_args("] {
+        for marker in [".tr(", ".tr_args(", ".tip("] {
             let mut rest = source;
             while let Some(at) = rest.find(marker) {
                 rest = &rest[at + marker.len()..];

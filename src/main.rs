@@ -4,6 +4,7 @@ mod backend;
 mod cli;
 mod ffi;
 mod omarchy;
+mod palette;
 mod storage;
 mod ui;
 
@@ -65,7 +66,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use crate::app_state::{
-        new_highlight_annotation, read_accent_from_toml, rendered_to_unrotated,
+        new_highlight_annotation, rendered_to_unrotated,
         unrotated_to_rendered, ThemeState,
     };
     use crate::backend::{DocumentEngine, NormRect};
@@ -156,7 +157,10 @@ mod tests {
         let _ = std::fs::create_dir_all(&tmp);
         let toml_path = tmp.join("colors.toml");
         std::fs::write(&toml_path, "accent = \"#336699\"\n").unwrap();
-        assert_eq!(read_accent_from_toml(&toml_path), Some(0x336699));
+        assert_eq!(
+            crate::omarchy::read_colors(&toml_path).get("accent"),
+            Some(&0x336699)
+        );
         let ts = ThemeState::from_accent_and_radius(0x336699, 8.0);
         assert_eq!(ts.accent_foreground(), 0xFFFFFF);
         let _ = std::fs::remove_dir_all(&tmp);
@@ -259,6 +263,59 @@ mod tests {
         assert!(hl[0].width > 0.0 && hl[0].height > 0.0);
         let img = eng.render_page(hits[0], 140.0, true, 0).unwrap();
         assert!(img.width > 100 && img.height > 100);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_epub_cover_is_read_without_layout() {
+        let tmp = std::env::temp_dir().join(format!("omadoc_cover_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&tmp);
+        let png = make_png(60, 90);
+        let container: &[u8] = b"<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
+        let chapter: &[u8] = b"<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>Text</p></body></html>";
+
+        // EPUB 3 marks the cover in the manifest.
+        let epub3 = tmp.join("three.epub");
+        write_test_zip(
+            &epub3,
+            &[
+                ("mimetype", b"application/epub+zip"),
+                ("META-INF/container.xml", container),
+                ("OEBPS/content.opf", b"<package version=\"3.0\" xmlns=\"http://www.idpf.org/2007/opf\"><metadata/><manifest><item id=\"art\" href=\"img/front.png\" media-type=\"image/png\" properties=\"cover-image\"/><item id=\"ch\" href=\"ch.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"ch\"/></spine></package>"),
+                ("OEBPS/img/front.png", &png),
+                ("OEBPS/ch.xhtml", chapter),
+            ],
+        );
+        let cover = crate::backend::epub::cover_image(&epub3, 40, 200).unwrap();
+        assert_eq!((cover.width, cover.height), (40, 60));
+        assert_eq!(cover.bgra.len(), 40 * 60 * 4);
+
+        // EPUB 2 points at it from the metadata.
+        let epub2 = tmp.join("two.epub");
+        write_test_zip(
+            &epub2,
+            &[
+                ("mimetype", b"application/epub+zip"),
+                ("META-INF/container.xml", container),
+                ("OEBPS/content.opf", b"<package version=\"2.0\" xmlns=\"http://www.idpf.org/2007/opf\"><metadata><meta name=\"cover\" content=\"pic\"/></metadata><manifest><item id=\"pic\" href=\"Images/Art%201.png\" media-type=\"image/png\"/><item id=\"ch\" href=\"ch.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"ch\"/></spine></package>"),
+                ("OEBPS/Images/Art 1.png", &png),
+                ("OEBPS/ch.xhtml", chapter),
+            ],
+        );
+        assert!(crate::backend::epub::cover_image(&epub2, 100, 100).is_some());
+
+        // A book without a cover has none, rather than a guess.
+        let bare = tmp.join("bare.epub");
+        write_test_zip(
+            &bare,
+            &[
+                ("mimetype", b"application/epub+zip"),
+                ("META-INF/container.xml", container),
+                ("OEBPS/content.opf", b"<package version=\"3.0\" xmlns=\"http://www.idpf.org/2007/opf\"><metadata/><manifest><item id=\"ch\" href=\"ch.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"ch\"/></spine></package>"),
+                ("OEBPS/ch.xhtml", chapter),
+            ],
+        );
+        assert!(crate::backend::epub::cover_image(&bare, 100, 100).is_none());
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

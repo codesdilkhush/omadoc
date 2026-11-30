@@ -7,12 +7,13 @@ Omadoc is a keyboard-first document viewer for [Omarchy](https://omarchy.org). I
 ## What you can do
 
 - **Read anything on your shelf.** PDFs, EPUB ebooks, and comic and manga archives all open in the same viewer.
-- **Move without the mouse.** Page through with `Space`, jump to the start or end, zoom, fit to width or page, rotate. Press `?` at any time to see every shortcut.
-- **Read at night.** Press `D` to invert the page, so bright white paper turns dark.
+- **Move without the mouse.** Page through with `Space`, jump to the start or end, zoom, fit to width or page, rotate. Press `?` at any time to see every shortcut, or `Tab` to step through the buttons.
+- **Read at night.** Press `D` and the page turns dark, in your theme's own colors rather than harsh black and white.
+- **Just the page.** Press `F` for focus mode: the controls disappear until you press `F` or `Esc` again. A thin line along the top always shows how far through you are.
 - **Find your way around.** Open the table of contents with `T`, or search the whole document with `/` and step through the matches, which are highlighted on the page.
 - **Mark what matters.** Press `H` and drag over a passage to highlight it in one of five colors. Highlights come back the next time you open the document.
-- **Pick up where you left off.** Your last eight documents are waiting on the start screen.
-- **Fits your desktop.** Omadoc follows your Omarchy theme accent, rounds its corners only when your windows are rounded, and speaks your language (English and Danish so far).
+- **Pick up where you left off.** Every document reopens at the page you were on. Your last eight documents wait on the start screen with their covers and how far you've read.
+- **Fits your desktop.** Omadoc takes its colors from your Omarchy theme, light or dark, rounds its corners only when your windows are rounded, and speaks your language (English and Danish so far).
 
 ## Install
 
@@ -64,13 +65,16 @@ Open a document any of these ways:
 - Choose one of your recent documents on the start screen
 - From a terminal: `omadoc ~/Books/novel.epub`
 
-Then just read: `Space` turns the page, `Shift+Space` goes back, and `?` shows everything else.
+Then just read: `Space` turns the page, `Shift+Space` goes back, and `?` shows everything else. Rest the pointer on any button to see what it does and its shortcut.
 
 ### Tips
 
+- **Read with the mouse:** keep scrolling past the bottom of a page to turn to the next one (and past the top to go back). Hold `Ctrl` while scrolling to zoom.
 - **Jump to a page:** click the page number at the bottom of the window, type the page, and press `Enter`.
 - **Set an exact zoom:** click the zoom percentage at the top, type a value, and press `Enter`.
 - **Remove a highlight:** hover over it and click the small ✕. The menu (⋮) can also clear every highlight on the page or in the whole document.
+- **Know where you are:** the header shows the chapter you're in next to the title, and the contents sidebar (`T`) highlights it.
+- **Rotate a page:** press `R` (or `Shift+R`), or use the menu (⋮).
 - **Keep a copy:** `Ctrl+S` saves a copy of the document wherever you choose. Omadoc never changes your original file.
 
 ## Keyboard shortcuts
@@ -82,9 +86,11 @@ Then just read: `Space` turns the page, `Shift+Space` goes back, and `?` shows e
 | `↑` / `↓` | Scroll within the page |
 | `Home` / `End` | First / last page |
 | `+` / `-` / `0` | Zoom in / zoom out / actual size |
+| `Ctrl` + scroll | Zoom with the mouse |
 | `W` / `P` | Fit to width / fit the whole page |
 | `R` / `Shift+R` | Rotate clockwise / anticlockwise |
 | `D` | Night reading mode |
+| `F` | Focus mode (hide the controls) |
 | `T` | Table of contents |
 | `/` | Search the document |
 | `N` / `Shift+N` | Next / previous search match |
@@ -92,7 +98,9 @@ Then just read: `Space` turns the page, `Shift+Space` goes back, and `?` shows e
 | `V` | Back to the normal pointer |
 | `O` or `Ctrl+O` | Open a document |
 | `Ctrl+S` | Save a copy |
+| `Ctrl+W` | Close the current document |
 | `?` | Show all shortcuts |
+| `Tab` / `Shift+Tab`, then `Enter` | Move between buttons and press one |
 | `Esc` | Close whatever is open (search, menu, help) |
 | `Q` | Quit |
 
@@ -102,6 +110,7 @@ Everything stays on your computer. Omadoc doesn't connect to the internet.
 
 - **Your files are never modified.** Highlights are stored separately, not written into the document, and "Save a copy" always writes a new file.
 - **Highlights** are kept in `~/.local/share/omadoc/annotations/`, one small file per document. They're tied to the document's location, so moving or renaming a file starts it with no highlights. When you save a copy, its highlights come with it. Because they live in Omadoc rather than in the file, other apps won't show them.
+- **Where you stopped reading** is remembered in `~/.local/state/omadoc/positions.json`, for the 200 documents you read most recently.
 - **Recent documents** are listed in `~/.local/state/omadoc/recent.json`. To clear the list, click the ✕ next to *Recent Documents* on the start screen.
 
 Omadoc reads your Omarchy theme and language but never changes any Omarchy setting.

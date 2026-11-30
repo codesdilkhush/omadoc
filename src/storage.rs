@@ -21,6 +21,11 @@ pub fn recent_files_path() -> PathBuf {
     state_dir().join("recent.json")
 }
 
+/// The page each recently read document was left open at.
+pub fn reading_positions_path() -> PathBuf {
+    state_dir().join("positions.json")
+}
+
 /// Earlier versions kept recent files inside Omarchy's configuration
 /// directory. It is still read, so nobody loses their list, but never written.
 pub fn legacy_recent_files_path() -> PathBuf {

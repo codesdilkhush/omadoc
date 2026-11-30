@@ -41,7 +41,7 @@ jobs:
           sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
           pacman -Syu --noconfirm --needed $ARCH_PACKAGES
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Versions agree
         run: |
@@ -78,7 +78,7 @@ jobs:
           sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
           pacman -Syu --noconfirm --needed $ARCH_PACKAGES
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 

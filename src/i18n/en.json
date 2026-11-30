@@ -57,5 +57,18 @@
   "Could not open \"%1\"": "Could not open \"%1\"",
   "Could not save highlights: %1": "Could not save highlights: %1",
   "Saved a copy to \"%1\"": "Saved a copy to \"%1\"",
-  "Could not save a copy: %1": "Could not save a copy: %1"
+  "Could not save a copy: %1": "Could not save a copy: %1",
+  "Continuing from page %1": "Continuing from page %1",
+  "Delete highlight": "Delete highlight",
+  "Close (Esc)": "Close (Esc)",
+  "Zoom with the mouse": "Zoom with the mouse",
+  "Focus mode: press F or Esc to show the controls": "Focus mode: press F or Esc to show the controls",
+  "Focus Mode (F)": "Focus Mode (F)",
+  "Focus mode": "Focus mode",
+  "Page %1 of %2": "Page %1 of %2",
+  "Move between and press buttons": "Move between and press buttons",
+  "Open Document": "Open Document",
+  "Save a Copy…": "Save a Copy…",
+  "Focus Mode": "Focus Mode",
+  "Remove All Highlights": "Remove All Highlights"
 }

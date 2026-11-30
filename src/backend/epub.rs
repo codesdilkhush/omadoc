@@ -580,6 +580,150 @@ fn parse_ncx_toc(ncx_bytes: &[u8], ncx_dir: &str) -> Vec<RawTocItem> {
     items
 }
 
+/// Reads every file in the archive at `path` for which `keep` returns true,
+/// keyed by its normalized path.
+fn read_archive_files(path: &Path, keep: impl Fn(&str) -> bool) -> Option<HashMap<String, Vec<u8>>> {
+    let archive = ArchiveGuard::open(path)?;
+    let a = archive.as_ptr();
+
+    let mut files: HashMap<String, Vec<u8>> = HashMap::new();
+    unsafe {
+        let mut entry = ptr::null_mut();
+        while archive_read_next_header(a, &mut entry) == ARCHIVE_OK {
+            let raw_ptr = archive_entry_pathname(entry);
+            if raw_ptr.is_null() {
+                archive_read_data_skip(a);
+                continue;
+            }
+            let raw_str = CStr::from_ptr(raw_ptr).to_string_lossy().into_owned();
+            if archive_entry_filetype(entry) == AE_IFDIR
+                || raw_str.ends_with('/')
+                || raw_str.contains("__MACOSX")
+            {
+                archive_read_data_skip(a);
+                continue;
+            }
+            let norm = normalize_path(&raw_str);
+            if norm.is_empty() || !keep(&norm) {
+                archive_read_data_skip(a);
+                continue;
+            }
+            if let Some(data) = read_archive_entry_bytes(a, entry, 64 * 1024 * 1024) {
+                files.insert(norm, data);
+            }
+        }
+    }
+    Some(files)
+}
+
+/// The package (`.opf`) file named by `META-INF/container.xml`, or else the
+/// first `.opf` in the archive.
+fn locate_opf(files: &HashMap<String, Vec<u8>>) -> Option<String> {
+    let mut opf_rel = String::new();
+    if let Some(ck) = lookup_key(&files, "META-INF/container.xml") {
+        if let Ok(xml) = std::str::from_utf8(&files[ck]) {
+            if let Ok(doc) = roxmltree::Document::parse(xml) {
+                if let Some(rf) = doc
+                    .descendants()
+                    .find(|n| n.is_element() && n.tag_name().name() == "rootfile")
+                {
+                    if let Some(fp) = rf.attribute("full-path") {
+                        opf_rel = fp.to_string();
+                    }
+                }
+            }
+        }
+    }
+
+    if !opf_rel.is_empty() {
+        lookup_key(&files, &resolve_path("", &opf_rel)).map(|s| s.to_string())
+    } else {
+        files
+            .keys()
+            .find(|k| k.to_ascii_lowercase().ends_with(".opf"))
+            .cloned()
+    }
+}
+
+/// The cover image an EPUB declares, decoded and scaled to fit within
+/// `max_w` × `max_h`. Only the container, the package file, and the image
+/// are read, and no text is laid out, so this is cheap and safe to run on a
+/// background thread beside an open document.
+pub fn cover_image(path: &Path, max_w: u32, max_h: u32) -> Option<RenderedPage> {
+    let meta = read_archive_files(path, |name| {
+        let lower = name.to_ascii_lowercase();
+        lower == "meta-inf/container.xml" || lower.ends_with(".opf")
+    })?;
+    let opf_key = locate_opf(&meta)?;
+    let opf_dir = parent_dir(&opf_key).to_string();
+    let opf_str = std::str::from_utf8(meta.get(&opf_key)?).ok()?;
+    let opf = roxmltree::Document::parse(opf_str).ok()?;
+    let wanted = resolve_path(&opf_dir, &find_cover_href(&opf)?).to_ascii_lowercase();
+
+    let files = read_archive_files(path, |name| name.to_ascii_lowercase() == wanted)?;
+    let bytes = files.values().next()?;
+    let image = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?
+        .decode()
+        .ok()?
+        .thumbnail(max_w, max_h);
+    let rgba = image.to_rgba8();
+    let (width, height) = (rgba.width(), rgba.height());
+    let mut bgra = rgba.into_raw();
+    rgba_to_bgra(&mut bgra);
+    Some(RenderedPage {
+        width,
+        height,
+        bgra,
+    })
+}
+
+/// The manifest `href` of the cover image: the item EPUB 3 marks as
+/// `cover-image`, else the one EPUB 2's `<meta name="cover">` points to, else
+/// any image named like a cover.
+fn find_cover_href(opf: &roxmltree::Document<'_>) -> Option<String> {
+    let items: Vec<roxmltree::Node<'_, '_>> = opf
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "item")
+        .collect();
+    let is_image = |n: &roxmltree::Node<'_, '_>| {
+        n.attribute("media-type")
+            .is_some_and(|t| t.starts_with("image/"))
+            || n.attribute("href").is_some_and(is_image_ext)
+    };
+    let href = |n: &roxmltree::Node<'_, '_>| n.attribute("href").map(str::to_string);
+
+    if let Some(item) = items.iter().find(|n| {
+        n.attribute("properties")
+            .is_some_and(|p| p.split_whitespace().any(|p| p == "cover-image"))
+    }) {
+        return href(item);
+    }
+    let meta_id = opf
+        .descendants()
+        .find(|n| n.is_element() && n.tag_name().name() == "meta" && n.attribute("name") == Some("cover"))
+        .and_then(|n| n.attribute("content"));
+    if let Some(id) = meta_id {
+        if let Some(item) = items
+            .iter()
+            .find(|n| n.attribute("id") == Some(id) && is_image(n))
+        {
+            return href(item);
+        }
+    }
+    items
+        .iter()
+        .find(|n| {
+            let named = |attr| {
+                n.attribute(attr)
+                    .is_some_and(|v| v.to_ascii_lowercase().contains("cover"))
+            };
+            is_image(n) && (named("id") || named("href"))
+        })
+        .and_then(href)
+}
+
 unsafe fn create_epub_pango_layout(
     cr: *mut crate::ffi::CairoT,
     markup: &str,
@@ -598,66 +742,12 @@ unsafe fn create_epub_pango_layout(
 
 impl EpubBackend {
     pub fn open(path: &Path) -> Option<Self> {
-        let archive = ArchiveGuard::open(path)?;
-        let a = archive.as_ptr();
-
-        let mut files: HashMap<String, Vec<u8>> = HashMap::new();
-        unsafe {
-            let mut entry = ptr::null_mut();
-            while archive_read_next_header(a, &mut entry) == ARCHIVE_OK {
-                let raw_ptr = archive_entry_pathname(entry);
-                if raw_ptr.is_null() {
-                    archive_read_data_skip(a);
-                    continue;
-                }
-                let raw_str = CStr::from_ptr(raw_ptr).to_string_lossy().into_owned();
-                if archive_entry_filetype(entry) == AE_IFDIR
-                    || raw_str.ends_with('/')
-                    || raw_str.contains("__MACOSX")
-                {
-                    archive_read_data_skip(a);
-                    continue;
-                }
-                let norm = normalize_path(&raw_str);
-                if norm.is_empty() {
-                    archive_read_data_skip(a);
-                    continue;
-                }
-                if let Some(data) = read_archive_entry_bytes(a, entry, 64 * 1024 * 1024) {
-                    files.insert(norm, data);
-                }
-            }
-        }
-
+        let mut files = read_archive_files(path, |_| true)?;
         if files.is_empty() {
             return None;
         }
 
-        // 1. Locate OPF
-        let mut opf_rel = String::new();
-        if let Some(ck) = lookup_key(&files, "META-INF/container.xml") {
-            if let Ok(xml) = std::str::from_utf8(&files[ck]) {
-                if let Ok(doc) = roxmltree::Document::parse(xml) {
-                    if let Some(rf) = doc
-                        .descendants()
-                        .find(|n| n.is_element() && n.tag_name().name() == "rootfile")
-                    {
-                        if let Some(fp) = rf.attribute("full-path") {
-                            opf_rel = fp.to_string();
-                        }
-                    }
-                }
-            }
-        }
-
-        let opf_key = if !opf_rel.is_empty() {
-            lookup_key(&files, &resolve_path("", &opf_rel)).map(|s| s.to_string())
-        } else {
-            files
-                .keys()
-                .find(|k| k.to_ascii_lowercase().ends_with(".opf"))
-                .cloned()
-        }?;
+        let opf_key = locate_opf(&files)?;
 
         let opf_dir = parent_dir(&opf_key).to_string();
         let opf_str = std::str::from_utf8(files.get(&opf_key)?).ok()?;

@@ -57,5 +57,18 @@
   "Could not open \"%1\"": "Kunne ikke åbne \"%1\"",
   "Could not save highlights: %1": "Kunne ikke gemme fremhævninger: %1",
   "Saved a copy to \"%1\"": "Gemte en kopi som \"%1\"",
-  "Could not save a copy: %1": "Kunne ikke gemme en kopi: %1"
+  "Could not save a copy: %1": "Kunne ikke gemme en kopi: %1",
+  "Continuing from page %1": "Fortsætter fra side %1",
+  "Delete highlight": "Slet fremhævning",
+  "Close (Esc)": "Luk (Esc)",
+  "Zoom with the mouse": "Zoom med musen",
+  "Focus mode: press F or Esc to show the controls": "Fokustilstand: tryk F eller Esc for at vise knapperne",
+  "Focus Mode (F)": "Fokustilstand (F)",
+  "Focus mode": "Fokustilstand",
+  "Page %1 of %2": "Side %1 af %2",
+  "Move between and press buttons": "Flyt mellem og tryk på knapper",
+  "Open Document": "Åbn dokument",
+  "Save a Copy…": "Gem en kopi…",
+  "Focus Mode": "Fokustilstand",
+  "Remove All Highlights": "Fjern alle fremhævninger"
 }

@@ -1,72 +1,159 @@
 # Omadoc
 
-Fast, minimal document viewer for Omarchy: PDF, EPUB, and comic books (CBZ, CBR, CBT, CB7), built with Rust and GPUI.
+**A calm, fast place to read on Omarchy.** Open a PDF, an ebook, or a comic and it's on screen right away, in a window that looks like the rest of your desktop and stays out of your way.
 
-- Keyboard first: every action has a key, and `?` lists them all
-- Follows the Omarchy theme accent, window rounding, and language live, without a restart
-- Night (inverted) reading mode, rotation, fit to width or page
-- Table of contents and full-text search with highlighted matches
-- Area highlights, kept beside the document so the original file is never changed
-- A command line that reads documents without a window, for scripts and agents
+Omadoc is a keyboard-first document viewer for [Omarchy](https://omarchy.org). It opens PDFs, EPUB ebooks, and comic and manga archives (CBZ, CBR, CBT, CB7). It takes on your theme's accent color, your window corners, and your language, and changes with them the moment you switch. No toolbars to dig through, no accounts, and no cloud: your documents and notes stay on your computer.
+
+## What you can do
+
+- **Read anything on your shelf.** PDFs, EPUB ebooks, and comic and manga archives all open in the same viewer.
+- **Move without the mouse.** Page through with `Space`, jump to the start or end, zoom, fit to width or page, rotate. Press `?` at any time to see every shortcut.
+- **Read at night.** Press `D` to invert the page, so bright white paper turns dark.
+- **Find your way around.** Open the table of contents with `T`, or search the whole document with `/` and step through the matches, which are highlighted on the page.
+- **Mark what matters.** Press `H` and drag over a passage to highlight it in one of five colors. Highlights come back the next time you open the document.
+- **Pick up where you left off.** Your last eight documents are waiting on the start screen.
+- **Fits your desktop.** Omadoc follows your Omarchy theme accent, rounds its corners only when your windows are rounded, and speaks your language (English and Danish so far).
+
+## Install
+
+Omadoc runs on Omarchy and other Arch Linux systems (x86_64).
+
+### From a release (recommended)
+
+Download the latest package and install it with one command:
+
+```bash
+cd ~/Downloads
+gh release download --repo codesdilkhush/omadoc --pattern 'omadoc-[0-9]*.pkg.tar.zst'
+sudo pacman -U omadoc-*.pkg.tar.zst
+```
+
+No `gh`? Open the [latest release](https://github.com/codesdilkhush/omadoc/releases/latest), download the file ending in `.pkg.tar.zst` (not the `-debug` one), and run `sudo pacman -U` on it.
+
+`pacman` installs everything Omadoc needs alongside it. Omadoc then appears in the app launcher (`Super + Space`).
+
+Want the newest changes before they reach a release? The [nightly build](https://github.com/codesdilkhush/omadoc/releases/tag/nightly) is rebuilt every time `main` changes. It installs the same way, but expect the occasional rough edge.
+
+### From source
+
+```bash
+sudo pacman -S --needed git rust poppler-glib libarchive cairo pango
+git clone https://github.com/codesdilkhush/omadoc.git
+cd omadoc
+bin/install
+```
+
+`bin/install` builds Omadoc and installs it as a regular package, so it shows up in the app launcher and can be removed with `pacman`.
+
+### Make Omadoc your default reader
+
+So that double-clicking a PDF, ebook, or comic in your file manager opens Omadoc:
+
+```bash
+xdg-mime default omadoc.desktop application/pdf application/epub+zip \
+  application/vnd.comicbook+zip application/vnd.comicbook-rar \
+  application/x-cbz application/x-cbr application/x-cbt application/x-cb7
+```
+
+## Getting started
+
+Open a document any of these ways:
+
+- Launch **Omadoc** from the app launcher (`Super + Space`), then press `O` to pick a file
+- Drag a file from your file manager onto the Omadoc window
+- Choose one of your recent documents on the start screen
+- From a terminal: `omadoc ~/Books/novel.epub`
+
+Then just read: `Space` turns the page, `Shift+Space` goes back, and `?` shows everything else.
+
+### Tips
+
+- **Jump to a page:** click the page number at the bottom of the window, type the page, and press `Enter`.
+- **Set an exact zoom:** click the zoom percentage at the top, type a value, and press `Enter`.
+- **Remove a highlight:** hover over it and click the small ✕. The menu (⋮) can also clear every highlight on the page or in the whole document.
+- **Keep a copy:** `Ctrl+S` saves a copy of the document wherever you choose. Omadoc never changes your original file.
 
 ## Keyboard shortcuts
 
 | Key | Action |
 |---|---|
-| `Space`, `J`, `→`, `PgDn` | Next page |
-| `Shift+Space`, `K`, `←`, `PgUp` | Previous page |
-| `↑` / `↓` | Scroll the page |
+| `Space`, `J`, `→`, `Page Down` | Next page |
+| `Shift+Space`, `K`, `←`, `Page Up` | Previous page |
+| `↑` / `↓` | Scroll within the page |
 | `Home` / `End` | First / last page |
-| `+` / `-` / `0` | Zoom in / out / 100% |
-| `W` / `P` | Fit to width / page |
+| `+` / `-` / `0` | Zoom in / zoom out / actual size |
+| `W` / `P` | Fit to width / fit the whole page |
 | `R` / `Shift+R` | Rotate clockwise / anticlockwise |
 | `D` | Night reading mode |
-| `H` / `V` | Highlight an area / pan |
 | `T` | Table of contents |
-| `/` | Find in document |
-| `N` / `Shift+N` | Next / previous match |
-| `Ctrl+O`, `O` | Open a document |
+| `/` | Search the document |
+| `N` / `Shift+N` | Next / previous search match |
+| `H` | Highlighter (drag over the page) |
+| `V` | Back to the normal pointer |
+| `O` or `Ctrl+O` | Open a document |
 | `Ctrl+S` | Save a copy |
 | `?` | Show all shortcuts |
-| `Esc` | Close the open panel |
+| `Esc` | Close whatever is open (search, menu, help) |
 | `Q` | Quit |
 
-## Command line
+## Your documents and notes
+
+Everything stays on your computer. Omadoc doesn't connect to the internet.
+
+- **Your files are never modified.** Highlights are stored separately, not written into the document, and "Save a copy" always writes a new file.
+- **Highlights** are kept in `~/.local/share/omadoc/annotations/`, one small file per document. They're tied to the document's location, so moving or renaming a file starts it with no highlights. When you save a copy, its highlights come with it. Because they live in Omadoc rather than in the file, other apps won't show them.
+- **Recent documents** are listed in `~/.local/state/omadoc/recent.json`. To clear the list, click the ✕ next to *Recent Documents* on the start screen.
+
+Omadoc reads your Omarchy theme and language but never changes any Omarchy setting.
+
+## Updating and removing
+
+To update, install the newer package the same way you installed the first one; `pacman -U` replaces the old version.
+
+To remove Omadoc:
 
 ```bash
-omadoc [FILE]                      # open the viewer
-omadoc info FILE [--json]          # title, author, page count
-omadoc toc FILE [--json]           # table of contents
-omadoc search FILE QUERY [--json]  # pages containing QUERY
-omadoc skill install               # teach coding agents to use the commands above
+sudo pacman -R omadoc
+rm -rf ~/.local/share/omadoc ~/.local/state/omadoc   # optional: also delete highlights and history
 ```
 
-Page numbers start at 1. Commands exit 0 on success and 1 on failure, with the reason on stderr.
+## Troubleshooting
 
-## Where omadoc keeps things
+**A document won't open.** Run `omadoc info path/to/file` in a terminal: it says why (file missing, or not a format Omadoc can read). Ebooks with DRM copy protection can't be opened.
 
-| What | Where |
-|---|---|
-| Highlights | `~/.local/share/omadoc/annotations/` |
-| Recent files | `~/.local/state/omadoc/recent.json` |
+**The colors or language didn't change.** Omadoc follows changes as they happen. If it didn't, close and reopen the window and it reads your current theme and language.
 
-omadoc reads Omarchy's theme (`~/.local/state/omarchy/current/theme`) and language (`~/.config/omarchy/language`) but never writes to Omarchy's configuration.
+**Something else is wrong.** [Open an issue](https://github.com/codesdilkhush/omadoc/issues) with what you did, what you expected, and the output of `omadoc --version`.
 
-## Build
+## For scripts and AI agents
 
-Needs `rust`, `poppler-glib`, `libarchive`, `cairo`, and `pango`.
+Omadoc can read documents without opening a window, which is handy in scripts or for coding agents:
 
 ```bash
-bin/build     # release binary in build/omadoc
-bin/test      # cargo test
-bin/install   # build and install the Arch package, so it shows in the app launcher
+omadoc info book.pdf                 # title, author, and page count
+omadoc toc book.pdf                  # table of contents
+omadoc search book.pdf "photosynthesis"   # which pages mention it
 ```
 
-## Releases
+Add `--json` to any of them for machine-readable output. Page numbers start at 1. `omadoc skill install` teaches coding agents (Claude Code and others that read `~/.agents/skills`) how to use these commands. See `omadoc --help` for the full list.
 
-GitHub Actions (`.github/workflows/ci.yml`) builds and tests every pull request and every push to `main` on Arch Linux. Each push to `main` then publishes a release with the Arch package, a binary tarball, and `SHA256SUMS`:
+## For developers
 
-- **Stable**: the first push of a new version publishes `v<version>`. Bump it with `bin/release 0.3.0` (updates `Cargo.toml`, `Cargo.lock`, and the PKGBUILD, and commits), then `git push origin main`.
-- **Nightly**: any other push replaces the `nightly` prerelease with a build of the latest `main`.
+Omadoc is written in Rust with GPUI (the UI framework behind the Zed editor) and uses Poppler for PDFs, libarchive for comics, and Pango for ebooks.
 
-Install a downloaded release with `sudo pacman -U omadoc-*.pkg.tar.zst`.
+```bash
+bin/build     # release build in build/omadoc
+bin/test      # run the tests
+bin/install   # build and install the Arch package
+```
+
+Every pull request is built and tested on Arch Linux by GitHub Actions. Every push to `main` publishes a release:
+
+- **Stable:** the first push of a new version publishes `v<version>`. Bump the version with `bin/release 0.3.0` (it updates `Cargo.toml`, `Cargo.lock`, and the PKGBUILD together and commits), then `git push origin main`.
+- **Nightly:** any other push replaces the `nightly` prerelease with a build of the latest `main`.
+
+Translations live in `src/i18n/`. `en.json` lists every string in the interface; to add a language, copy it to `<code>.json` (for example `de.json`), translate the values, and add the file to `CATALOGS` in `src/app_state.rs`.
+
+## License
+
+[MIT](LICENSE) © 2026 Dilkhush Kumar
